@@ -1,0 +1,21 @@
+{
+  "name": "Vuelta · испанский Испании",
+  "short_name": "Vuelta",
+  "description": "Короткие адаптивные раунды испанского: ваши слова, ошибки и ситуации из жизни в Испании.",
+  "lang": "ru",
+  "start_url": "/study/index.html?source=pwa",
+  "scope": "/study/",
+  "display": "standalone",
+  "background_color": "#f1f2ef",
+  "theme_color": "#15181d",
+  "icons": [
+    { "src": "/study/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/study/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/study/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Быстрый раунд · 3 минуты", "short_name": "3 минуты", "url": "/study/index.html?start=quick", "icons": [{ "src": "/study/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Мои ошибки", "short_name": "Ошибки", "url": "/study/index.html?start=errors", "icons": [{ "src": "/study/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Словарь", "url": "/study/index.html#dict", "icons": [{ "src": "/study/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

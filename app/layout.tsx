@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'Vuelta · Испанский Испании',
   description: 'Общий испанско-русский словарь и личные интервальные повторения.',
 }
-export const viewport: Viewport = { themeColor: '#edece7', colorScheme: 'light dark' }
+export const viewport: Viewport = { themeColor: '#f1f2ef', colorScheme: 'light dark' }
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const preference = (await cookies()).get('vuelta-theme')?.value

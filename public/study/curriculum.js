@@ -120,6 +120,6 @@ haber|he has ha hemos habéis han|llegado a casa|terminado el trabajo`;
     ['Esta carta es ___ Ana.','Ана — получатель письма. Предлог para отвечает на вопрос «для кого?».']
   ]);
   const contextNote=q=>alternateNotes.get(q.prompt)||q.explanation;
-  return {people,lemma,parts,formNote,has:v=>lessons.has(v),forms:v=>lessons.get(v)?.forms,contextNote};
+  return {people,lemma,parts,formNote,has:v=>lessons.has(v),forms:v=>lessons.get(v)?.forms,lesson:v=>lessons.get(v),contextNote};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=curriculum;
