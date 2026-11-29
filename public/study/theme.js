@@ -10,7 +10,7 @@
   function apply() {
     document.documentElement.dataset.theme = mode;
     const dark = mode === 'dark' || (mode === 'system' && system.matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1216' : '#f1f2ef');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111418' : '#f3f4f1');
     document.querySelectorAll('select[data-theme-picker]').forEach(picker => { picker.value = mode; });
   }
   document.addEventListener('change', event => {

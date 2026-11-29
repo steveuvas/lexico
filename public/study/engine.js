@@ -37,7 +37,8 @@ const vueltaEngine = (() => {
     return 'wrong';
   }
 
-  function create({content: C, curriculum: K, fsrs: F, words = [], catalog = {}, packNames = {}, uuid}) {
+  function create({content: C, curriculum: K, tenses: T = null, fsrs: F, words = [], catalog = {}, packNames = {}, uuid}) {
+    if (T) C = {...C, skills: {...C.skills, ...T.skills}};
     const params = {request_retention: .9, enable_fuzz: false};
     const scheduler = F.fsrs(F.generatorParameters ? F.generatorParameters(params) : params);
     const nextCard = (card, now, rating) => scheduler.next ? scheduler.next(card, now, rating).card : scheduler.repeat(card, now)[rating].card;
@@ -149,6 +150,35 @@ const vueltaEngine = (() => {
       const full = q ? `¿${cap(body)}?` : `${cap(body)}.`;
       return {family: 'tener', skills, prompt: `${cap(pron)} ___ ${noun}${q ? '?' : '.'}`, cue: 'tener', answers: [f], wrongs: uniq([regular('tener')[i], forms('tener')[(i + 1) % 6], 'estoy']).filter(x => x !== f), ru, full, fullAlt: [`${cap(pron)} ${body}`], rule: 'По-испански многие ощущения «имеют»: tener + существительное.', explanation: `«${ru}» → ${full} Tener + ${noun}, глагол по лицу: ${PEOPLE[i]} → ${f}.`, label: 'Tener + ощущение', dirGap: 'ВСТАВЬТЕ TENER'};
     }
+    const afterMarker = (marker, subj) => `${marker} ${/^(Ana|Pablo)\b/.test(subj) ? subj : subj[0].toLocaleLowerCase('es') + subj.slice(1)}`;
+    const extraSkills = (subj, i) => [...(i === 4 ? ['vosotros'] : []), ...(/^Usted/.test(subj) ? ['usted'] : [])];
+    function rivalNotes(right) {
+      const notes = {};
+      return {notes, add(form, note) { const k = stable(form); if (form && k !== stable(right) && !notes[k]) notes[k] = note }};
+    }
+    function makeTense(t, v, i) {
+      const [, comp, ru] = T.verbs.find(x => x[0] === v), spec = T.tenses[t], f = spec.forms(v), marker = pick(T.markers[t]), subj = pick(subjectsFor(i));
+      const present = K.has(v) ? K.forms(v)[i] : null, why = spec.why(marker), r = rivalNotes(f[i]);
+      if (t !== 'indef') r.add(T.forms.indef(v)[i], `«${T.forms.indef(v)[i]}» — indefinido, он для законченного момента вроде «ayer».`);
+      if (t !== 'perf' && t !== 'fut') r.add(T.forms.perf(v)[i], `«${T.forms.perf(v)[i]}» — pretérito perfecto, он для периода, который ещё идёт: «hoy», «esta semana».`);
+      if (t === 'indef') r.add(T.forms.imperf(v)[i], `«${T.forms.imperf(v)[i]}» — imperfecto, он для привычек и фона.`);
+      if (t === 'fut') r.add(f[i].replace(/ a$/, ''), `После ${f[i].replace(/ a$/, '')} нужен предлог a: ${f[i]} ${v}.`);
+      r.add(present, `«${present}» — настоящее время.`);
+      f.forEach((x, j) => r.add(x, `«${x}» — форма для ${PEOPLE[j]}. Для ${PEOPLE[i]} нужна «${f[i]}».`));
+      const prompt = `${afterMarker(marker, subj[0])} ___ ${t === 'fut' ? v + ' ' : ''}${comp}.`;
+      return {family: 'tense', tense: t, lemma: v, skills: [t, ...extraSkills(subj[0], i)], prompt, full: prompt.replace('___', f[i]), cue: t === 'fut' ? 'ir a' : v, gloss: `${v} ${comp} — ${ru}`,
+        answers: [f[i]], wrongs: Object.keys(r.notes).slice(0, 3), rivals: r.notes, rule: why, explanation: `${why} ${spec.note(v, i)}`, lesson: t, label: spec.label, dirGap: 'ВСТАВЬТЕ ФОРМУ'};
+    }
+    function makeReflex(v, i) {
+      const x = T.reflexive.find(y => y.v === v), marker = pick(T.markers.reflex), subj = pick(subjectsFor(i)), right = x.forms[i], r = rivalNotes(right);
+      const why = `${v} — возвратный глагол: местоимение ${T.pronouns[i]} стоит перед глаголом и меняется по лицу.`;
+      r.add(x.bare[i], `Не хватает местоимения. ${why} Правильно: «${right}».`);
+      r.add(`${i === 0 ? 'se' : [2, 5].includes(i) ? 'me' : 'se'} ${x.bare[i]}`, `Местоимение не того лица. Для ${PEOPLE[i]} — ${T.pronouns[i]}: «${right}».`);
+      x.forms.forEach((y, j) => r.add(y, `«${y}» — форма для ${PEOPLE[j]}. Для ${PEOPLE[i]} нужна «${right}».`));
+      const prompt = `${afterMarker(marker, subj[0])} ___ ${x.comp}.`;
+      return {family: 'tense', tense: 'reflex', lemma: v, skills: ['reflex', ...extraSkills(subj[0], i)], prompt, full: prompt.replace('___', right), cue: v, gloss: `${v} ${x.comp} — ${x.ru}`,
+        answers: [right], wrongs: Object.keys(r.notes).slice(0, 3), rivals: r.notes, rule: why, explanation: `${why}${x.note ? ' ' + x.note : ''}`, lesson: 'reflex', label: 'Возвратные глаголы', dirGap: 'ВСТАВЬТЕ ФОРМУ'};
+    }
     function makeSituation(key, i) {
       const sit = C.situations[key], st = sit.steps[i];
       const base = {family: 'sit', skills: ['situations', ...(st.say ? ['listening'] : []), ...(st.type === 'tiles' ? ['word-order'] : [])], context: {title: sit.title, place: sit.place, who: st.who, es: st.es, ru: st.ru, step: i + 1, of: sit.steps.length}, label: sit.title, explanation: st.why, rule: st.why};
@@ -171,6 +201,11 @@ const vueltaEngine = (() => {
     ['s', 'p', 'pron'].forEach(k => reg(`g:gus:${k}`, ['gustar'], 2, () => makeGustar(k), 'gustar'));
     Object.keys(C.tenerExp).forEach(n => reg(`g:ten:${n}`, ['tener-exp'], 1, () => makeTener(n), 'tener'));
     Object.entries(C.situations).forEach(([k, s]) => s.steps.forEach((_, i) => reg(`sit:${k}:${i}`, ['situations'], 2, () => makeSituation(k, i), 'sit')));
+    if (T) {
+      const tenseLevel = {perf: 2, fut: 2, indef: 2, imperf: 3};
+      for (const t of Object.keys(T.tenses)) for (const [v] of T.verbs) for (let i = 0; i < 6; i++) reg(`t:${t}:${v}:${i}`, [t], tenseLevel[t] + (i === 4 ? .5 : 0), () => makeTense(t, v, i), 'tense');
+      for (const {v} of T.reflexive) for (let i = 0; i < 6; i++) reg(`t:reflex:${v}:${i}`, ['reflex'], 2 + (i === 4 ? .5 : 0), () => makeReflex(v, i), 'tense');
+    }
 
     const LEGACY = {'prep:place': 'g:prep:en-place', 'prep:direction': 'g:prep:a-dir', 'prep:origin': 'g:prep:de-origin', 'prep:metro': 'g:prep:en-transport', 'prep:foot': 'g:prep:a-pie', 'prep:al': 'g:prep:al', 'prep:del': 'g:prep:del', 'prep:por': 'g:prep:por', 'prep:para': 'g:prep:para', 'prep:con': 'g:prep:con', 'poss:mis': 'g:poss:short:0', 'poss:mi': 'g:poss:short:0', 'poss:mias': 'g:poss:long:0', 'poss:mio': 'g:poss:long:0', 'poss:mia': 'g:poss:long:0', 'poss:tu': 'g:poss:short:1', 'poss:tuyas': 'g:poss:long:1', 'poss:nuestra': 'g:poss:short:3', 'poss:vuestros': 'g:poss:short:4', 'poss:su': 'g:poss:short:2', 'phrase:sed': 'g:ten:sed'};
     function canon(t) {
@@ -319,7 +354,7 @@ const vueltaEngine = (() => {
       const mineNew = ctx.mine.filter(ready).filter(w => !cardOf.has(`lex:${w.id}:choice`)).slice(-12).reverse().map(w => `lex:${w.id}:choice`);
       const lessonNew = shuffle(words.filter(ready).filter(w => !cardOf.has(`lex:${w.id}:choice`))).slice(0, 6).map(w => `lex:${w.id}:choice`);
       const promote = ctx.cards.filter(c => /^lex:.+:choice$/.test(c.target) && c.card.reps >= 2 && !cardOf.has(c.target.replace(/:choice$/, ':write'))).map(c => c.target.replace(/:choice$/, ':write'));
-      const families = ['verb', 'ser', 'prep', 'gender', 'tener', 'poss', 'hay', 'gustar', 'verb'];
+      const families = ['verb', 'ser', 'tense', 'prep', 'gender', 'tener', 'tense', 'poss', 'hay', 'gustar', 'verb'];
       const byFamily = Object.fromEntries(families.map(f => [f, shuffle([...units.values()].filter(u => u.family === f && fresh(u) && u.level <= prof.level)).sort((a, b) => a.level - b.level)]));
       const words3 = [...mineNew, ...promote.slice(0, 2), ...lessonNew];
       let fi = 0, wi = 0, guard = 0, wordTurn = 0;
@@ -374,7 +409,7 @@ const vueltaEngine = (() => {
         const sit = C.situations[k]; if (!sit) throw Error('EMPTY');
         q = sit.steps.map((_, i) => build(`sit:${k}:${i}`, ctx)); title = sit.title; focus = sit.place;
       } else if (a.mode === 'skill' || a.mode === 'topic') {
-        const map = {verb: ['pres-reg', 'pres-go', 'pres-ie', 'pres-ue', 'pres-i', 'pres-irr', 'pres-zco'], prep: ['prep-place', 'prep-contr', 'por-para'], poss: ['poss']};
+        const map = {verb: ['pres-reg', 'pres-go', 'pres-ie', 'pres-ue', 'pres-i', 'pres-irr', 'pres-zco'], prep: ['prep-place', 'prep-contr', 'por-para'], poss: ['poss'], past: ['perf', 'indef', 'imperf']};
         const sk = map[k] || [k];
         if (k === 'verb' && ['all', 'mixed'].includes(a.format)) { q = shuffle(verbList).slice(0, 3).map(v => multi(v, a.format)); title = 'Спряжение' }
         else {
@@ -382,12 +417,12 @@ const vueltaEngine = (() => {
           const score = Math.min(...sk.map(s => prof.skills[s]?.score ?? 40));
           const ids = pool.length ? [...Array(8)].map((_, i) => pool[i % pool.length].id) : [];
           q = spread(ids.map(id => build(id, ctx, {score})).filter(Boolean));
-          title = sk.length > 1 ? {verb: 'Спряжение', prep: 'Предлоги'}[k] || skillName(sk[0]) : skillName(sk[0]);
+          title = sk.length > 1 ? {verb: 'Спряжение', prep: 'Предлоги', past: 'Три прошедших времени'}[k] || skillName(sk[0]) : skillName(sk[0]);
         }
         focus = sk.length === 1 ? (C.skills[sk[0]] || [, ''])[1] : '';
       } else if (a.mode === 'word') {
         const w = ctx.lookup(k); if (!ready(w)) throw Error('EMPTY');
-        if (['all', 'mixed'].includes(a.format)) { const v = K.lemma(w); if (!v) throw Error('INVALID'); q = [multi(v, a.format)]; title = `Спряжение · ${v}` }
+        if (['all', 'mixed'].includes(a.format)) { const v = K.lemma(w); if (!v) throw Error('INVALID'); q = [multi(v, a.format)]; title = `Спряжение: ${v}` }
         else { q = [lexical(w, 'write', ctx.pool)]; title = 'Слово' }
       } else if (a.mode === 'retry') {
         q = (old?.backlog ?? []).map(x => (x.unit ? build(x.unit, ctx, {mechanic: x.mechanic}) : null) || {...x, episode: uuid()}).map(x => ({...x, correction: false, parent: undefined}));
@@ -419,6 +454,7 @@ const vueltaEngine = (() => {
       if (p.family === 'gustar' && ['gusta', 'gustan'].includes(v)) return {diag: 'gustar', note: p.explanation, skills: ['gustar']};
       if (p.family === 'gender' && ['el', 'la', 'un', 'una', 'los', 'las'].includes(v)) return {diag: 'gender', note: p.explanation, skills: p.skills};
       if (p.family === 'hay') return {diag: 'hay-estar', note: p.rule, skills: ['hay-estar']};
+      if (p.rivals?.[v]) return {diag: p.tense, note: p.rivals[v], skills: p.skills};
       return null;
     }
 

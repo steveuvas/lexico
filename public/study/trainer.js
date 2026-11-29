@@ -11,7 +11,14 @@ const names={platform:'С уроков',popular:'Популярные слова
 const pool=k=>k==='platform'?words:k==='popular'?allPacks.filter(w=>w.cat!=='ph'):k==='mine'?mine:catalog[k]||[];
 const lookup=id=>[...words,...allPacks,...mine].find(w=>String(w.id)===String(id));
 const persons=['yo','tú','él / ella','nosotros','vosotros','ellos / ellas'];
-const grammarSkills=['pres-reg','pres-go','pres-ie','pres-ue','pres-i','pres-irr','pres-zco','ser-estar','hay-estar','tener-exp','gender','gender-exc','poss','prep-place','prep-contr','por-para','gustar'];
+const grammarGroups=[
+  ['Настоящее время',['pres-reg','pres-go','pres-ie','pres-ue','pres-i','pres-zco','pres-irr','reflex']],
+  ['Прошедшее и будущее',['perf','indef','imperf','fut'],'<button class="tile" data-skill="past" data-go="1"><strong>Три прошедших вперемешку</strong><small>Время выбирается по началу фразы</small></button>'],
+  ['Конструкции',['ser-estar','hay-estar','gustar','tener-exp']],
+  ['Предлоги',['prep-place','prep-contr','por-para']],
+  ['Существительные',['gender','gender-exc','poss']],
+];
+const grammarSkills=grammarGroups.flatMap(g=>g[1]);
 let page='home',group='platform',query='',limit=50,currentRun=null,chosenMode='all',chosenGroup='platform',chosenFormat='mix',lastFocus=null,dailyDone=false;
 let minutes=+(document.cookie.match(/(?:^|; )vuelta-goal=(\d+)/)?.[1]||5);if(![3,5,10].includes(minutes))minutes=5;
 const labelMap={home:'Сегодня',practice:'Темы',dict:'Словарь',progress:'Прогресс',round:'Раунд'};
@@ -28,37 +35,38 @@ const pluralRu=(n,[one,few,many])=>{const a=n%10,b=n%100;return `${n} ${a===1&&b
 const skillScore=id=>learner().skills[id]?.score;
 function scoreBar(v){return `<span class="bar" aria-hidden="true"><i class="${v!=null&&v<50?'low':''}" style="width:${v==null?0:Math.max(4,v)}%"></i></span>`}
 function weekStrip(p){const today=p.week?.[6]?.day;return `<div class="week" role="img" aria-label="Активность за неделю">${(p.week||[]).map(d=>`<span ${d.day===today?'data-today':''}><i data-level="${d.count===0?0:d.count<6?1:d.count<15?2:3}"></i>${new Intl.DateTimeFormat('ru-RU',{weekday:'short'}).format(new Date(d.day+'T12:00:00'))}</span>`).join('')}</div>`}
-function boardTime(){return new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit'}).format(new Date())}
 function weeklySituation(){const list=core.situations(),week=Math.floor(Date.now()/6048e5);return list[week%list.length]}
 
 function home(){
   const p=learner(),resume=currentRun&&!currentRun.done&&currentRun.mode,due=cloud.user?cloud.due:localDue();
-  const focus=resume?currentRun.focus||currentRun.title:p.weak.length?p.weak.slice(0,2).map(w=>w.name).join(' · '):p.total?'Слова и формы':'Первый раунд: знакомство';
+  const lower=s=>s.charAt(0).toLocaleLowerCase('ru')+s.slice(1);
+  const title=resume?`Продолжим: ${lower(currentRun.title||'раунд')}`:p.weak.length?`Сегодня — ${p.weak.slice(0,2).map(w=>lower(w.name)).join(' и ')}`:p.total?'Сегодня — то, что пора повторить':'Первый раунд покажет, с чего начать';
   const n=core.sizeFor(minutes,p.pace.label),goal=minutes*2,sit=weeklySituation();
-  const meta=resume?`<span>Задание <b>${currentRun.pos+1}</b> из ${currentRun.q.length}</span>`:`<span>Около <b>${n}</b> заданий</span>${due?`<span>Пора повторить: <b>${due}</b></span>`:''}${p.weak.length?`<span>Слабые места: <b>${p.weak.length}</b></span>`:''}${p.mistakes.length?'':'<span>Новые фразы каждый раз</span>'}`;
-  main.innerHTML=`<div class="pagehead"><div><h1>${cloud.user?`Hola, ${esc(cloud.user.name)}`:'Hola'}</h1><p>${esc(new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long'}).format(new Date()))}</p></div></div>
+  const meta=resume?`Вы остановились на задании <b>${currentRun.pos+1}</b> из ${currentRun.q.length}.`:`<b>${pluralRu(n,['задание','задания','заданий'])}</b>, примерно ${minutes} минут.${due?` Пора повторить карточек: <b>${due}</b>.`:''}`;
+  main.innerHTML=`<section class="today" aria-labelledby="today-title"><h1 id="today-title">${esc(title)}</h1><p class="today-meta">${meta}</p>
+   ${p.weak.length&&!resume?`<p class="weakline">Ошибки на эти темы вернутся в новых фразах, пока не начнут получаться с первой попытки.</p>`:''}
+   <div class="today-start"><button class="go" data-act="daily">${resume?'Продолжить':dailyDone?'Ещё один раунд':'Начать раунд'} ${ic('arrow')}</button>
+   ${resume?'':`<div class="minutes" role="group" aria-labelledby="mins-label"><span class="minutes-label" id="mins-label">Время:</span>${[3,5,10].map(m=>`<button data-min="${m}" aria-pressed="${m===minutes}">${m} мин</button>`).join('')}</div>`}</div>
+   ${p.mistakes.length?`<div class="nudge"><div><strong>${pluralRu(p.mistakes.length,['ошибка','ошибки','ошибок'])} без исправления</strong><span>Те же правила в других фразах</span></div><button class="outline" data-act="errors">Разобрать</button></div>`:''}
+  </section>
   <div class="homegrid"><div class="sidecol">
-   <section class="ticket" aria-labelledby="ticket-title"><div class="board"><div class="board-row"><span>Salida ${boardTime()}</span><span>${resume?'En curso':`${minutes} min`}</span></div><h2 class="board-dest" id="ticket-title">${esc(focus)}</h2></div>
-    <div class="ticket-body"><div class="ticket-meta">${meta}</div>
-    ${resume?'':`<div class="row" style="flex-wrap:wrap;justify-content:space-between"><span class="muted small" id="mins-label">Сколько времени есть?</span><div class="minutes" role="group" aria-labelledby="mins-label">${[3,5,10].map(m=>`<button data-min="${m}" aria-pressed="${m===minutes}">${m} мин</button>`).join('')}</div></div>`}
-    <div class="ticket-foot"><button class="go" data-act="daily">${resume?'Продолжить':dailyDone?'Ещё раунд':'Поехали'} ${ic('arrow')}</button></div>
-    ${p.weak.length&&!resume?`<p class="small muted">Раунд собран под ваши ошибки: ${esc(p.weak.map(w=>w.name.toLowerCase()).join(', '))}. Каждая ошибка вернётся в новой фразе.</p>`:''}</div></section>
-   ${p.mistakes.length?`<div class="nudge"><div><strong>${pluralRu(p.mistakes.length,['ошибка ждёт','ошибки ждут','ошибок ждут'])} новой попытки</strong><span>Те же правила, другие фразы</span></div><button class="soft" data-act="errors">Разобрать</button></div>`:''}
-   <section class="panel situation"><span class="kicker">Ситуация недели</span><h3>${esc(sit.title)}</h3><p class="place">${esc(sit.place)} · ${pluralRu(sit.steps,['реплика','реплики','реплик'])}, с аудио</p><div><button class="outline" data-sit="${esc(sit.key)}">Начать диалог ${ic('arrow')}</button></div></section>
+   <section class="block" aria-labelledby="sit-title"><h2 id="sit-title">Диалог недели: ${esc(lower(sit.title))}</h2><p class="muted">${esc(sit.place)}. ${pluralRu(sit.steps,['реплика','реплики','реплик'])}, их можно слушать.</p><div class="actions" style="margin-top:12px"><button class="outline" data-sit="${esc(sit.key)}">Открыть диалог ${ic('arrow')}</button></div></section>
+   <section class="block" aria-labelledby="skills-title"><div class="sectionhead"><h2 id="skills-title" style="margin:0">Навыки</h2><button class="link" data-page="progress">Все навыки</button></div>${skillPreview(p)}</section>
   </div><div class="sidecol">
-   <section class="panel streak" aria-labelledby="streak-title"><div class="streak-top"><h2 id="streak-title" class="small muted">Серия</h2><strong>${pluralRu(p.streak,['день','дня','дней'])}</strong></div>${weekStrip(p)}<p class="small muted">Сегодня ${p.today} из ${goal} заданий${p.today>=goal?' — цель дня выполнена.':'.'}</p>${cloud.user?'':'<p class="small"><button class="link" data-act="account">Войдите</button>, чтобы серия и прогресс сохранялись.</p>'}</section>
-   <section class="panel" aria-labelledby="skills-title"><div class="sectionhead"><h2 id="skills-title">Навыки</h2><button class="link" data-page="progress">Все</button></div>${skillPreview(p)}</section>
+   <section class="block" aria-labelledby="streak-title"><div class="streak-line"><h2 id="streak-title">Серия</h2><strong>${pluralRu(p.streak,['день','дня','дней'])}</strong></div>${weekStrip(p)}<p class="small muted">Сегодня ${p.today} из ${goal} заданий${p.today>=goal?', дневная норма есть.':'.'}</p>${cloud.user?'':'<p class="small"><button class="link" data-act="account">Войдите</button>, чтобы сохранять серию и включить озвучку живым голосом.</p>'}</section>
    ${installCard()}
   </div></div>`;
 }
-function skillPreview(p){const rows=Object.entries(p.skills).filter(([k])=>core.skills[k]&&grammarSkills.includes(k)).sort((a,b)=>a[1].score-b[1].score).slice(0,4);if(!rows.length)return '<p class="muted small">После первого раунда здесь появятся ваши сильные и слабые места.</p>';return rows.map(([k,s])=>`<button class="skillrow" data-skill="${k}"><strong>${esc(core.skillName(k))}</strong><span class="score">${s.score}</span>${scoreBar(s.score)}</button>`).join('')}
-function installCard(){if(window.matchMedia('(display-mode: standalone)').matches)return '';const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(!deferredInstall&&!ios)return '';return `<section class="panel install"><div class="sectionhead"><h2>Vuelta на экране телефона</h2></div><p class="small">${ios?'В Safari нажмите «Поделиться» → «На экран Домой». Иконка откроет раунд в один тап.':'Установите приложение: иконка на главном экране, быстрый раунд и счётчик повторений.'}</p>${ios?'':'<div class="actions" style="margin-top:12px"><button class="primary" data-act="install">Установить</button></div>'}</section>`}
+function skillPreview(p){const rows=Object.entries(p.skills).filter(([k])=>core.skills[k]&&grammarSkills.includes(k)).sort((a,b)=>a[1].score-b[1].score).slice(0,4);if(!rows.length)return '<p class="muted">Пока пусто: оценки появятся после первого раунда.</p>';return rows.map(([k,s])=>`<button class="skillrow" data-skill="${k}"><strong>${esc(core.skillName(k))}</strong><span class="score">${s.score}</span>${scoreBar(s.score)}</button>`).join('')}
+function installCard(){if(window.matchMedia('(display-mode: standalone)').matches)return '';const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(!deferredInstall&&!ios)return '';return `<p class="installline">${ios?'Чтобы открывать Vuelta с главного экрана, в Safari нажмите «Поделиться», затем «На экран Домой».':'Vuelta можно поставить на главный экран телефона.<button class="link" data-act="install">Установить</button>'}</p>`}
 
 function practice(){
   const sits=core.situations();
-  main.innerHTML=`<div class="pagehead"><div><h1>Темы</h1><p>Выберите ситуацию, правило или колоду слов. Задания каждый раз собираются заново.</p></div></div>
-  <section class="section" style="margin-top:0"><div class="sectionhead"><h2>Ситуации</h2><span class="small muted">Диалоги с аудио</span></div><div class="grid">${sits.map(s=>`<button class="tile" data-sit="${esc(s.key)}"><span class="mono">${esc(s.place)}</span><strong>${esc(s.title)}</strong><small>${pluralRu(s.steps,['реплика','реплики','реплик'])}</small></button>`).join('')}</div></section>
-  <section class="section"><div class="sectionhead"><h2>Грамматика</h2><button class="link" data-topic="verb">Спряжение таблицей</button></div><div class="grid">${grammarSkills.map(k=>{const v=skillScore(k),[n,d]=core.skills[k];return `<button class="tile" data-skill="${k}"><strong>${esc(n)}</strong><small lang="es">${esc(d)}</small>${scoreBar(v)}<span class="sr">${v==null?'Ещё не тренировали':'Освоено на '+v+' из 100'}</span></button>`}).join('')}</div></section>
+  const skillTile=k=>{const v=skillScore(k),[n,d]=core.skills[k];return `<button class="tile" data-skill="${k}"><strong>${esc(n)}</strong><small lang="es">${esc(d)}</small>${scoreBar(v)}<span class="sr">${v==null?'Ещё не тренировали':'Освоено на '+v+' из 100'}</span></button>`};
+  main.innerHTML=`<div class="pagehead"><div><h1>Темы</h1></div></div>
+  <section class="section" style="margin-top:0" aria-labelledby="gr"><div class="sectionhead"><h2 id="gr">Грамматика</h2><button class="link" data-topic="verb">Спряжение таблицей</button></div>
+   ${grammarGroups.map(([name,keys,extra])=>`<h3 class="groupname">${esc(name)}</h3><div class="grid">${keys.map(skillTile).join('')}${extra||''}</div>`).join('')}</section>
+  <section class="section" aria-labelledby="si"><div class="sectionhead"><h2 id="si">Диалоги</h2></div><div class="grid">${sits.map(s=>`<button class="tile" data-sit="${esc(s.key)}"><strong>${esc(s.title)}</strong><span class="place">${esc(s.place)}, ${pluralRu(s.steps,['реплика','реплики','реплик'])}</span></button>`).join('')}</div></section>
   <section class="section"><div class="sectionhead"><h2>Слова и выражения</h2><button class="link" data-import="text">${ic('plus')}Добавить слова</button></div><div class="list">${['platform','mine','popular','ph',...Object.keys(catalog).filter(k=>k!=='ph')].map(k=>`<button class="listitem" data-deck="${k}">${ic(k==='ph'?'list':'book')}<span>${esc(names[k])}</span><span class="count">${pool(k).filter(eligible).length}</span>${ic('next')}</button>`).join('')}</div></section>`;
 }
 
@@ -66,14 +74,14 @@ function progress(){
   const p=learner(),rows=Object.entries(p.skills).filter(([k])=>core.skills[k]).sort((a,b)=>a[1].score-b[1].score);
   const untouched=grammarSkills.filter(k=>!p.skills[k]);
   const pace={fast:'быстрый',normal:'обычный',slow:'вдумчивый',unknown:'пока не измерен'}[p.pace.label];
-  main.innerHTML=`<div class="pagehead"><div><h1>Прогресс</h1><p>Оценка навыка растёт за верные ответы с первой попытки и падает за ошибки. Медленный верный ответ считается наполовину.</p></div></div>
-  <div class="homegrid"><div class="sidecol">
-   <section class="panel" aria-labelledby="sk"><div class="sectionhead"><h2 id="sk">Навыки</h2><span class="small muted">0–100</span></div>${rows.length?rows.map(([k,s])=>`<button class="skillrow" data-skill="${k}" ${grammarSkills.includes(k)?'':'disabled'}><strong>${esc(core.skillName(k))}</strong><span class="score">${s.score} · ${pluralRu(s.n,['ответ','ответа','ответов'])}</span>${scoreBar(s.score)}</button>`).join(''):'<p class="muted">Пройдите раунд — здесь появится карта навыков.</p>'}
+  main.innerHTML=`<div class="pagehead"><div><h1>Прогресс</h1></div></div>
+  <div class="homegrid" style="margin-top:0"><div class="sidecol">
+   <section class="block" aria-labelledby="sk"><div class="sectionhead"><h2 id="sk" style="margin:0">Навыки</h2><span class="small muted">из 100</span></div>${rows.length?rows.map(([k,s])=>`<button class="skillrow" data-skill="${k}" ${grammarSkills.includes(k)?'':'disabled'}><strong>${esc(core.skillName(k))}</strong><span class="score">${s.score} · ${pluralRu(s.n,['ответ','ответа','ответов'])}</span>${scoreBar(s.score)}</button>`).join(''):'<p class="muted">Пройдите раунд — здесь появится карта навыков.</p>'}
    ${untouched.length?`<p class="small muted" style="margin-top:14px">Ещё не встречались: ${esc(untouched.map(core.skillName).join(', '))}.</p>`:''}</section>
-   <section class="panel" aria-labelledby="mi"><div class="sectionhead"><h2 id="mi">Мои ошибки</h2>${p.mistakes.length?'<button class="soft" data-act="errors">Тренировать</button>':''}</div>${p.mistakes.length?p.mistakes.slice(0,20).map(m=>`<div class="mistake"><span class="small muted">${esc(m.prompt)}</span><span>${m.answer?`<span class="was">${esc(m.answer)}</span> → `:''}<span class="right">${esc(m.expected)}</span></span>${m.note?`<p>${esc(m.note)}</p>`:''}</div>`).join(''):'<p class="muted">Ошибок нет. Как только они появятся, здесь будет разбор и тренировка в новых фразах.</p>'}</section>
+   <section class="block" aria-labelledby="mi"><div class="sectionhead"><h2 id="mi" style="margin:0">Мои ошибки</h2>${p.mistakes.length?'<button class="soft" data-act="errors">Тренировать</button>':''}</div>${p.mistakes.length?p.mistakes.slice(0,20).map(m=>`<div class="mistake"><span class="small muted">${esc(m.prompt)}</span><span>${m.answer?`<span class="was">${esc(m.answer)}</span> → `:''}<span class="right">${esc(m.expected)}</span></span>${m.note?`<p>${esc(m.note)}</p>`:''}</div>`).join(''):'<p class="muted">Ошибок нет. Как только они появятся, здесь будет разбор и тренировка в новых фразах.</p>'}</section>
   </div><div class="sidecol">
-   <section class="panel streak"><div class="streak-top"><h2 class="small muted">Серия</h2><strong>${pluralRu(p.streak,['день','дня','дней'])}</strong></div>${weekStrip(p)}</section>
-   <section class="panel"><div class="result-stats"><div><b>${p.accuracy==null?'—':Math.round(p.accuracy*100)+'%'}</b><span>точность за 50 ответов</span></div><div><b>${p.pace.ms?(p.pace.ms/1000).toFixed(1)+' с':'—'}</b><span>темп: ${pace}</span></div><div><b>${p.total}</b><span>ответов всего</span></div></div><p class="small muted" style="margin-top:12px">Длина раунда подстраивается под темп: за 5 минут сейчас около ${core.sizeFor(5,p.pace.label)} заданий.</p></section>
+   <section class="block"><div class="streak-line"><h2>Серия</h2><strong>${pluralRu(p.streak,['день','дня','дней'])}</strong></div>${weekStrip(p)}</section>
+   <section class="block" aria-labelledby="pace"><h2 id="pace">Как идут ответы</h2>${p.total?`<dl class="facts"><dt>${Math.round((p.accuracy??0)*100)}%</dt><dd>верно с первой попытки за последние 50 ответов</dd><dt>${(p.pace.ms/1000).toFixed(1)} с</dt><dd>обычно уходит на ответ, темп ${pace}</dd><dt>${p.total}</dt><dd>${pluralRu(p.total,['ответ','ответа','ответов']).replace(/^\d+ /,'')} всего</dd></dl><p class="small muted" style="margin-top:12px">За 5 минут при таком темпе успеваете около ${pluralRu(core.sizeFor(5,p.pace.label),['задания','заданий','заданий'])}. Оценка навыка растёт за ответы с первой попытки и падает за ошибки, медленный верный ответ идёт в зачёт наполовину.</p>`:'<p class="muted">Цифры появятся после первого раунда.</p>'}</section>
   </div></div>`;
 }
 
