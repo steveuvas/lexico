@@ -35,8 +35,18 @@ const tenseNotes = {
   trabajar:'Основа trabaj- одинакова во всех шести формах. Уберите -ar и выберите окончание по подлежащему: -o, -as, -a, -amos, -áis или -an.',
   pedir:'В четырёх формах с ударением на основе e меняется на i. В формах nosotros и vosotros ударение падает на окончание, и основа остаётся ped-.'
 };
+function tenseLessonMarkup(key,withTitle=true) {
+  const l=vueltaTenses.lessons[key];if(!l)return '';
+  const t=l.table;
+  return `<section class="rule-lesson">${withTitle?`<h3 lang="es">${esc(l.title)}</h3>`:''}<p>${esc(l.intro)}</p><table class="rule-table"><caption class="sr">${esc(l.title)}: формы по лицам</caption><thead><tr>${t.head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(([who,...cells])=>`<tr><th scope="row" lang="es">${esc(who)}</th>${cells.map(c=>`<td lang="es">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><dl class="rule-cases">${l.rows.map(([term,why,es,ru])=>`<div><dt>${esc(term)}</dt><dd>${esc(why)}<div class="guide-example"><span lang="es">${esc(es)}</span><span>${esc(ru)}</span></div></dd></div>`).join('')}</dl><p class="rule-note">${esc(l.note)}</p></section>`;
+}
+function grammarSheet(key) {
+  popup(vueltaTenses.lessons[key].title,`${tenseLessonMarkup(key,false)}<div class="format-actions"><button class="primary" data-skill="${esc(key)}" data-go="1">Потренироваться ${ic('arrow')}</button><button class="link" data-act="close">Закрыть</button></div>`);
+  modal.scrollTop=0;
+}
 function topicRuleMarkup(q) {
   const [family,key]=q.id.replace(/^recognize:/,'').split(':');
+  if(family==='t')return tenseLessonMarkup(key);
   if((family==='verb'||family==='table')&&curriculum.has(key)){
     const rows=curriculum.forms(key).map((form,i)=>`<tr><th scope="row" lang="es">${esc(persons[i])}</th><td lang="es">${esc(form)}</td></tr>`).join('');
     return `<section class="rule-lesson"><h3>${esc(key)} · Presente de indicativo</h3><p>${esc(tenseNotes[key]||curriculum.formNote(key))}</p><table class="rule-table"><caption class="sr">Формы ${esc(key)} в настоящем времени</caption><thead><tr><th scope="col">Кто?</th><th scope="col">Форма</th></tr></thead><tbody>${rows}</tbody></table><p class="rule-note">Местоимение можно опустить, если из контекста понятно, кто действует. Форма глагола при этом не меняется.</p></section>`;

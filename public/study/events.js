@@ -20,7 +20,7 @@ document.addEventListener('click',e=>{
   if(d.page)return go(d.page);
   if(d.min){minutes=+d.min;document.cookie=`vuelta-goal=${minutes}; Path=/; Max-Age=31536000; SameSite=Lax`;return home()}
   if(d.sit)return start('situation',{key:d.sit});
-  if(d.skill)return start('skill',{key:d.skill});
+  if(d.skill)return vueltaTenses.lessons[d.skill]&&!d.go?grammarSheet(d.skill):start('skill',{key:d.skill});
   if(d.say)return speak(d.say);
   if(d.sayQ){const q=currentRun?.q[currentRun.pos];return speak(q?.say,+d.sayQ)}
   if(d.ch)return insertChar(d.ch);
@@ -46,7 +46,7 @@ document.addEventListener('click',e=>{
     case 'errors':return start('errors');
     case 'startdeck':return start('deck',{key:chosenGroup,format:chosenFormat});
     case 'retry':return start('retry');
-    case 'leave':document.body.classList.remove('inround');speechSynthesis?.cancel?.();return go('home');
+    case 'leave':document.body.classList.remove('inround');speechSynthesis?.cancel?.();player.pause();return go('home');
     case 'next':return act({op:'next'});
     case 'help':return helpStep();
     case 'reveal':return act({op:'answer',values:[],reveal:true});

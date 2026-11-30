@@ -18,7 +18,7 @@ const vueltaContent = (() => {
     gender: ['Род существительных', 'el / la, un / una'],
     'gender-exc': ['Исключения рода', 'el problema, la mano, el día'],
     poss: ['Притяжательные', 'mi / mío, nuestro / vuestro'],
-    'prep-place': ['Где, куда, откуда', 'en · a · de'],
+    'prep-place': ['Где, куда, откуда', 'en, a, de'],
     'prep-contr': ['al и del', 'a + el, de + el'],
     'por-para': ['Por или para', 'причина и маршрут против цели'],
     accents: ['Ударения', 'á é í ó ú'],
@@ -225,7 +225,7 @@ const vueltaContent = (() => {
       {who: 'Farmacéutica', es: '¿Tiene alergia a algún medicamento?', ru: 'У вас есть аллергия на лекарства?', task: 'Ответьте: «Нет, ни на какое».', type: 'choice', choices: ['No, a ninguno.', 'No, estoy alergia.', 'No tengo ningún.'], why: 'Ninguno без существительного; перед существительным — ningún.'},
       {who: 'Farmacéutica', es: 'Tómese una pastilla cada ocho horas.', ru: '', task: 'Послушайте. Как принимать?', type: 'choice', say: true, choices: ['Таблетка каждые 8 часов', '8 таблеток в день', 'Одна таблетка в 8 часов'], why: 'Cada ocho horas — каждые восемь часов.'},
     ]},
-    piso: {title: 'Аренда квартиры', place: 'Idealista · llamada', steps: [
+    piso: {title: 'Аренда квартиры', place: 'Звонок по объявлению на Idealista', steps: [
       {who: 'Casero', es: 'Hola, ¿llamas por el piso?', ru: 'Привет, ты звонишь по поводу квартиры?', task: 'Спросите, свободна ли она ещё.', type: 'choice', choices: ['Sí, ¿todavía está disponible?', 'Sí, ¿todavía es disponible?', 'Sí, ¿hay disponible el piso?'], why: 'Disponible — состояние сейчас: estar disponible.'},
       {who: 'Вы', es: '', ru: 'Важный вопрос.', task: 'Соберите: «Сколько стоит в месяц?»', type: 'tiles', answer: 'Cuánto cuesta al mes', extra: ['cuánta', 'el'], why: 'Al mes — в месяц. Costar меняет o → ue: cuesta.'},
       {who: 'Casero', es: 'Son novecientos euros, gastos incluidos.', ru: '', task: 'Послушайте. Что входит в цену?', type: 'choice', say: true, choices: ['900 €, коммунальные включены', '900 €, коммунальные отдельно', '190 €, всё включено'], why: 'Gastos incluidos — расходы (свет, вода) включены.'},

@@ -6,7 +6,7 @@
   "start_url": "/study/index.html?source=pwa",
   "scope": "/study/",
   "display": "standalone",
-  "background_color": "#f1f2ef",
+  "background_color": "#f3f4f1",
   "theme_color": "#15181d",
   "icons": [
     { "src": "/study/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
